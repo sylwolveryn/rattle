@@ -1,0 +1,39 @@
+//! The cheat sheet. The README has a longer one.
+
+#![dialect(Rust)]
+
+use crate::term::{DIM, GREEN, OFF, say, title};
+
+const ROWS: [(&str, &str); 17] = [
+    ("requires { P }          ", "each caller has to prove P"),
+    ("ensures { Q }           ", "Q holds if the function returns"),
+    ("result                  ", "the returned value, in an ensures"),
+    ("x.now                   ", "what a & points to, in a clause"),
+    ("x.old / x.new           ", "a &mut before and after, in a clause"),
+    ("prove! { P };           ", "a fact to prove in the middle of a body"),
+    ("ghost name: { P },      ", "an invariant, as a field of a struct"),
+    ("#[never_panics]         ", "proved never to panic"),
+    ("#[total]                ", "never panics, and always ends"),
+    ("#[unconfined]           ", "may do any IO, such as println!"),
+    ("#[derive(Drop)]         ", "may go out of scope; without it, linear"),
+    ("#![dialect(Rust)]       ", "run-time checks, and no proofs to write"),
+    ("≡  ×  ⊎  →              ", "equals, and, or, implies"),
+    ("a + b   a[i]   n as u8  ", "a proof instead of a run-time check"),
+    ("a.wrapping_add(b)       ", "wraps, so there is nothing to prove"),
+    ("src/ specs/ proofs/     ", "code, definitions, proofs"),
+    ("rattle build --unproved ", "fast build, with no guarantees at all"),
+];
+
+pub fn show() {
+    title("Cheat sheet");
+    for row in ROWS.iter() {
+        say("  ");
+        say(GREEN);
+        say(row.0);
+        say(OFF);
+        say(DIM);
+        say(row.1);
+        say(OFF);
+        say("\n");
+    }
+}

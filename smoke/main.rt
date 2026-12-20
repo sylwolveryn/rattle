@@ -1,0 +1,4 @@
+fn main() -> u8 {
+    let _ = std::io::write(1, "Hello from Rattle!\n".as_bytes());
+    0
+}

@@ -1,0 +1,70 @@
+//! A "hello world" that is also a tour of Rattle. Run it and pick a lesson.
+
+#![targets("x86_64-linux")]
+#![dialect(Rust)]
+
+mod cheats;
+mod lessons;
+mod proved;
+mod term;
+
+use term::{BOLD, CYAN, DIM, GREEN, OFF, YELLOW, say};
+
+fn main() -> u8 {
+    banner();
+    say("What is your name? ");
+    let name = term::read_line();
+    say("\n");
+    say(GREEN);
+    say("Hello, ");
+    term::say_bytes(name.or("world"));
+    say("!");
+    say(OFF);
+    say(" This greeting came from a compiled Rattle program.\n");
+
+    loop {
+        menu();
+        let choice = term::read_line();
+        if choice.is_end() || choice.first() == b'q' {
+            say("\nBye!\n");
+            return 0;
+        }
+        run(choice.first());
+    }
+}
+
+fn banner() {
+    say(CYAN);
+    say(BOLD);
+    say("\n  ~~~ RATTLE: a hello world tour ~~~\n");
+    say(OFF);
+    say(DIM);
+    say("  Rust-like code + contracts + proofs\n");
+    say("  (Built with the bootstrap compiler, which skips the proofs.)\n\n");
+    say(OFF);
+}
+
+fn menu() {
+    say(YELLOW);
+    say("\nPick a lesson\n");
+    say(OFF);
+    for entry in lessons::TITLES.iter() {
+        say("  ");
+        say(entry);
+        say("\n");
+    }
+    say("  a  Run them all     q  Quit\n> ");
+}
+
+fn run(choice: u8) {
+    if choice == b'a' {
+        for lesson in b'1'..b'9' {
+            lessons::show(lesson);
+        }
+        cheats::show();
+    } else if choice == b'9' {
+        cheats::show();
+    } else if !lessons::show(choice) {
+        say("No such lesson.\n");
+    }
+}

@@ -1,0 +1,15 @@
+//! A tiny stand-in for Rattle's `std`, because building the real one needs about 17 GB of memory.
+//!
+//! It has only `io::read` and `io::write`, with the real names, parameters and results.
+
+#![total]
+
+pub mod io;
+
+pub mod prelude {}
+
+/// The compiler calls this for every program. The real one sets up the heap, which we don't have.
+#[macro_export]
+macro_rules! default_allocator {
+    ($($input:tt)*) => {};
+}

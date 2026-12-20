@@ -1,0 +1,73 @@
+//! Plain Rattle: here an operator has no run-time check, and the full compiler asks for a proof instead.
+//!
+//! The braces after `requires` and `ensures` hold propositions in AnTT, Rattle's proof language.
+
+#![dialect(Rattle)]
+
+// ---- Contracts
+
+#[total]
+pub fn larger(a: u32, b: u32) -> u32
+    ensures bound { (a ≤ result) × (b ≤ result) }
+    ensures picked { (result ≡ a) ⊎ (result ≡ b) }
+{
+    if a < b { b } else { a }
+}
+
+/// Each caller has to prove that the sum fits into a `u8`.
+#[total]
+pub fn add(a: u8, b: u8) -> u8
+    requires { a + b < 256 }
+    ensures { result ≡ a + b }
+{
+    a + b
+}
+
+#[total]
+pub fn average(a: u8, b: u8) -> u8 {
+    let (left, right) = (a / 2, b / 2);
+    prove! { left + right < 256 };
+    left + right
+}
+
+// ---- An invariant
+
+/// Only a proof can see a `ghost` field. This one promises that no `Percent` is ever above 100.
+#[derive(Drop)]
+pub struct Percent {
+    value: u8,
+    ghost in_range: { value ≤ 100 },
+}
+
+impl Percent {
+    #[total]
+    pub fn clamp(value: u8) -> Percent {
+        Percent { value: if value > 100 { 100 } else { value } }
+    }
+
+    #[total]
+    pub fn get(&self) -> u8
+        ensures { result ≤ 100 }
+    {
+        self.value
+    }
+}
+
+// ---- A linear type
+
+/// It doesn't derive `Drop`, so it is linear: losing a ticket is a compile error.
+pub struct Ticket {
+    seat: u8,
+}
+
+#[total]
+pub fn issue(seat: u8) -> Ticket {
+    Ticket { seat }
+}
+
+/// The only way to get rid of a ticket is to take it apart.
+#[total]
+pub fn redeem(ticket: Ticket) -> u8 {
+    let Ticket { seat } = ticket;
+    seat
+}

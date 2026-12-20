@@ -1,0 +1,244 @@
+//! Each lesson shows a piece of code, and then what it does when it runs.
+
+#![dialect(Rust)]
+
+use crate::proved::{self, Percent};
+use crate::term::{code, report, say, say_number, title};
+
+pub const TITLES: [&str; 9] = [
+    "1  Ownership and borrowing",
+    "2  Contracts: requires / ensures",
+    "3  Arithmetic without surprises",
+    "4  Invariants on types",
+    "5  Linear types: values you can't lose",
+    "6  Destructors",
+    "7  Enums, Result and ?",
+    "8  Traits, closures and iterators",
+    "9  Cheat sheet",
+];
+
+/// Runs a lesson, or returns `false` if there is none.
+pub fn show(lesson: u8) -> bool {
+    match lesson {
+        b'1' => ownership(),
+        b'2' => contracts(),
+        b'3' => arithmetic(),
+        b'4' => invariants(),
+        b'5' => linear(),
+        b'6' => destructors(),
+        b'7' => errors(),
+        b'8' => abstractions(),
+        _ => return false,
+    }
+    true
+}
+
+// ---- 1
+
+fn grow(number: &mut u64) {
+    *number += 1;
+}
+
+fn ownership() {
+    title("Ownership and borrowing");
+    code(&[
+        "fn grow(number: &mut u64) { *number += 1; }",
+        "let mut n = 41;",
+        "grow(&mut n);      // one writer, or many readers, as in Rust",
+    ]);
+    let mut n = 41;
+    grow(&mut n);
+    report("n", n);
+}
+
+// ---- 2
+
+fn contracts() {
+    title("Contracts");
+    code(&[
+        "#[total]                        // never panics, always ends",
+        "pub fn larger(a: u32, b: u32) -> u32",
+        "    ensures bound  { (a ≤ result) × (b ≤ result) }",
+        "    ensures picked { (result ≡ a) ⊎ (result ≡ b) }",
+        "{ if a < b { b } else { a } }",
+    ]);
+    report("larger(7, 12)", proved::larger(7, 12) as u64);
+    say("  The full compiler refuses to build this if one input could break it.\n");
+}
+
+// ---- 3
+
+fn arithmetic() {
+    title("Arithmetic");
+    code(&[
+        "pub fn add(a: u8, b: u8) -> u8",
+        "    requires { a + b < 256 }    // each caller proves it",
+        "{ a + b }                       // so there is no check here",
+    ]);
+    report("add(100, 55)", proved::add(100, 55) as u64);
+    report("average(200, 100)", proved::average(200, 100) as u64);
+    report("200u8.wrapping_add(100)", 200u8.wrapping_add(100) as u64);
+    report("200u8.saturating_add(100)", 200u8.saturating_add(100) as u64);
+    match 200u8.checked_add(100) {
+        Some(sum) => report("200u8.checked_add(100)", sum as u64),
+        None => say("  200u8.checked_add(100) = None\n"),
+    }
+}
+
+// ---- 4
+
+fn invariants() {
+    title("Invariants");
+    code(&[
+        "pub struct Percent {",
+        "    value: u8,",
+        "    ghost in_range: { value ≤ 100 },   // exists only in proofs",
+        "}",
+    ]);
+    report("Percent::clamp(42)", Percent::clamp(42).get() as u64);
+    report("Percent::clamp(250)", Percent::clamp(250).get() as u64);
+    report("bytes in a Percent", core::mem::size_of::<Percent>() as u64);
+}
+
+// ---- 5
+
+fn linear() {
+    title("Linear types");
+    code(&[
+        "pub struct Ticket { seat: u8 }  // no Drop, so it is linear",
+        "let ticket = issue(17);",
+        "redeem(ticket);                 // the full compiler insists on this",
+    ]);
+    let ticket = proved::issue(17);
+    report("redeemed seat", proved::redeem(ticket) as u64);
+    say("  Rust would silently drop a forgotten ticket. Full Rattle refuses to build.\n");
+}
+
+// ---- 6
+
+struct Guest(&'static str);
+
+impl Drop for Guest {
+    fn drop(&mut self) {
+        say("  drop: ");
+        say(self.0);
+        say(" leaves\n");
+    }
+}
+
+fn destructors() {
+    title("Destructors");
+    code(&[
+        "impl Drop for Guest { fn drop(&mut self) { .. } }",
+        "let first = Guest(\"Ada\");",
+        "let second = Guest(\"Grace\");      // no garbage collector",
+    ]);
+    let _first = Guest("Ada");
+    let _second = Guest("Grace");
+    say("  both are here\n");
+}
+
+// ---- 7
+
+enum ParseError {
+    Empty,
+    NotADigit(u8),
+}
+
+fn digit(byte: u8) -> Result<u64, ParseError> {
+    if byte >= b'0' && byte <= b'9' { Ok((byte - b'0') as u64) } else { Err(ParseError::NotADigit(byte)) }
+}
+
+fn parse(text: &str) -> Result<u64, ParseError> {
+    if text.is_empty() {
+        return Err(ParseError::Empty);
+    }
+    let mut total = 0;
+    for byte in text.as_bytes().iter() {
+        total = total * 10 + digit(*byte)?;
+    }
+    Ok(total)
+}
+
+fn try_parse(text: &str) {
+    say("  parse(\"");
+    say(text);
+    say("\") = ");
+    match parse(text) {
+        Ok(number) => say_number(number),
+        Err(ParseError::Empty) => say("error: empty"),
+        Err(ParseError::NotADigit(byte)) => {
+            say("error: not a digit: ");
+            crate::term::say_bytes(&[byte]);
+        }
+    }
+    say("\n");
+}
+
+fn errors() {
+    title("Enums, Result and ?");
+    code(&[
+        "enum ParseError { Empty, NotADigit(u8) }",
+        "total = total * 10 + digit(*byte)?;   // ? returns early on Err",
+    ]);
+    try_parse("2026");
+    try_parse("20x6");
+    try_parse("");
+}
+
+// ---- 8
+
+trait Shape {
+    fn name(&self) -> &'static str;
+    fn area(&self) -> u64;
+}
+
+struct Square(u64);
+
+struct Rectangle {
+    width: u64,
+    height: u64,
+}
+
+impl Shape for Square {
+    fn name(&self) -> &'static str { "Square area" }
+    fn area(&self) -> u64 { self.0 * self.0 }
+}
+
+impl Shape for Rectangle {
+    fn name(&self) -> &'static str { "Rectangle area" }
+    fn area(&self) -> u64 { self.width * self.height }
+}
+
+fn measure(shape: &dyn Shape) {
+    report(shape.name(), shape.area());
+}
+
+fn sum_with<F: Fn(u64) -> u64>(numbers: &[u64], change: F) -> u64 {
+    let mut total = 0;
+    for number in numbers.iter() {
+        total += change(*number);
+    }
+    total
+}
+
+fn abstractions() {
+    title("Traits, closures and iterators");
+    code(&[
+        "fn measure(shape: &dyn Shape) { .. }           // dynamic",
+        "fn sum_with<F: Fn(u64) -> u64>(.., change: F)  // generic",
+        "for n in (1..10).filter(|n| *n % 3 == 0) { .. }",
+    ]);
+    measure(&Square(5));
+    measure(&Rectangle { width: 6, height: 7 });
+
+    let factor = 10;
+    report("sum_with([1, 2, 3], |n| n * factor)", sum_with(&[1, 2, 3], |n| n * factor));
+
+    say("  multiples of 3:");
+    for n in (1u64..10).filter(|n| *n % 3 == 0) {
+        say(" ");
+        say_number(n);
+    }
+    say("\n");
+}

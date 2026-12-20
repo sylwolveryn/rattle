@@ -1,0 +1,30 @@
+//! Reading and writing by file descriptor, straight through Linux system calls.
+
+/// Linux's number for an error.
+#[derive(Clone, Copy)]
+pub struct Errno(pub u16);
+
+#[system_call = "read"]
+unsafe fn raw_read(file: u32, buffer: *mut u8, size: usize) -> isize;
+
+#[system_call = "write"]
+unsafe fn raw_write(file: u32, bytes: *const u8, size: usize) -> isize;
+
+/// Fills the start of the buffer, and returns how many bytes that was. It is 0 at the end of the file.
+#[partial]
+#[unconfined]
+pub fn read(file: u32, buffer: &mut [u8]) -> Result<usize, Errno> {
+    let size = buffer.len();
+    decode(unsafe { raw_read(file, buffer.as_mut_ptr(), size) })
+}
+
+/// Writes the start of the bytes, and returns how many that was.
+#[partial]
+#[unconfined]
+pub fn write(file: u32, bytes: &[u8]) -> Result<usize, Errno> {
+    decode(unsafe { raw_write(file, bytes.as_ptr(), bytes.len()) })
+}
+
+fn decode(answer: isize) -> Result<usize, Errno> {
+    if answer < 0 { Err(Errno(-answer as u16)) } else { Ok(answer as usize) }
+}
